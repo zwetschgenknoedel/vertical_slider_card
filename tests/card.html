@@ -1,0 +1,123 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Vertical Slider Card tests</title>
+<script src="../dist/vertical-slider-card.js"></script>
+<pre id="results">Running…</pre>
+<script type="module">
+  // Open after npm run build. HA data and editor events are simulated.
+  const failures = [];
+  function check(condition, description) {
+    if (!condition) failures.push(description);
+  }
+
+  const entity = 'cover.window';
+  const config = { entity, features: [{ type: 'cover-position' }] };
+  const calls = [];
+  const hass = {
+    language: 'de',
+    localize: key => ({ open: 'Geöffnet', closed: 'Geschlossen', unavailable: 'Nicht verfügbar' })[key.split('.').pop()],
+    callService: (...args) => calls.push(args),
+  };
+  const card = document.createElement('vertical-slider-card');
+  card.style.cssText = 'height: 280px; width: 160px; --blue-color: #123456; --transition-duration: 0ms';
+  document.body.append(card);
+  const get = selector => card.shadowRoot.querySelector(selector);
+  async function render(position, options = {}, state = position === 0 ? 'closed' : 'open') {
+    card.setConfig({ ...config, ...options });
+    card.hass = { ...hass, states: { [entity]: {
+      state, last_changed: '2026-01-01T00:00:00Z',
+      attributes: { current_position: position, friendly_name: 'Dachfenster', supported_features: 15 },
+    } } };
+    await card.updateComplete;
+    const slider = get('vertical-cover-slider');
+    await slider.updateComplete;
+    const track = slider.shadowRoot.querySelector('.slider');
+    const fill = slider.shadowRoot.querySelector('.slider-track-fill');
+    const handle = slider.shadowRoot.querySelector('.slider-handle');
+    return { track, fill, handle };
+  }
+
+  const roof = { fill_from_bottom: true, color: 'blue', hide_last_changed: true };
+  const closed = await render(0);
+  check(closed.fill.offsetHeight === closed.track.offsetHeight, 'Default: closed shutter is full');
+  check(get('ha-relative-time'), 'Time visible by default');
+  await render(0, roof);
+  check(!closed.fill.offsetHeight, 'Closed roof window is empty');
+  check(get('.state-text').textContent === 'Geschlossen', 'Closed label');
+  check(!get('ha-relative-time'), 'Time hidden independently');
+  const { track, fill, handle } = await render(35, roof);
+  check(get('.state-text').textContent === '35 % offen', 'Partial opening label');
+  check(Math.abs(fill.offsetHeight - 0.35 * track.offsetHeight) < 1, 'Roof fill matches position');
+  check(Math.abs(fill.getBoundingClientRect().bottom - track.getBoundingClientRect().bottom) < 1,
+    'Roof fill starts at bottom');
+  check(getComputedStyle(fill).backgroundColor === 'rgb(18, 52, 86)', 'Theme color applied');
+  const middle = handle.offsetTop;
+  await render(35, { ...roof, fill_from_bottom: false });
+  check(handle.offsetTop === middle, 'Changing fill direction preserves handle position');
+  await render(100, roof);
+  check(fill.offsetHeight === track.offsetHeight && handle.offsetTop < middle, 'Open roof window is full, handle at top');
+  check(get('.state-text').textContent === '100 % offen', 'Fully open label');
+  await render(35, roof, 'unavailable');
+  check(get('.state-text').textContent === 'Nicht verfügbar', 'Unavailable overrides stale position');
+  await render(undefined, {}, 'open');
+  check(get('.state-text').textContent === 'Geöffnet', 'No invented position');
+  await render(35, { hide_state: true });
+  check(!get('.footer'), 'Legacy hide_state still hides the footer');
+  await render(35, { hide_state: true, hide_last_changed: false });
+  check(!get('.state-text') && get('ha-relative-time'), 'Timestamp can be shown alone');
+
+  for (const buttons of [false, true]) {
+    const features = [...config.features];
+    if (buttons) features.push({ type: 'cover-open-close' });
+    await render(35, { ...roof, features });
+    for (const width of [104, 132, 160, 200]) {
+      card.style.width = `${width}px`;
+      const bounds = card.getBoundingClientRect();
+      const rect = track.getBoundingClientRect();
+      const right = (get('.side-buttons') || track).getBoundingClientRect().right;
+      check(rect.width > 0 && rect.left - bounds.left >= 12 && bounds.right - right >= 12,
+        `Side padding at ${width}px, buttons: ${buttons}`);
+      check(rect.top - get('.header').getBoundingClientRect().bottom >= 8 &&
+        get('.footer').getBoundingClientRect().top - rect.bottom >= 8, 'Vertical spacing');
+    }
+  }
+
+  track.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
+  await new Promise(resolve => setTimeout(resolve, 200));
+  check(calls.length === 1 && calls[0][0] === 'cover' && calls[0][1] === 'set_cover_position' &&
+    calls[0][2].position === 36, 'Moving up increases HA position');
+
+  // Synthetic events have no native active pointer for setPointerCapture.
+  track.setPointerCapture = () => {};
+  const bounds = track.getBoundingClientRect();
+  for (const [type, clientY] of [['pointerdown', bounds.bottom], ['pointermove', bounds.top]]) {
+    track.dispatchEvent(new PointerEvent(type, { clientY }));
+    await get('vertical-cover-slider').updateComplete;
+    check(fill.offsetHeight === (type === 'pointerdown' ? 0 : track.offsetHeight), `Roof drag: ${type}`);
+  }
+  track.dispatchEvent(new PointerEvent('pointerup'));
+  await new Promise(resolve => setTimeout(resolve, 200));
+  check(calls.length === 2 && calls[1][2].position === 100, 'Dragging to the top sends 100, not 0');
+
+  const editor = card.constructor.getConfigElement();
+  editor.hass = card.hass;
+  editor.setConfig(config);
+  document.body.append(editor);
+  await editor.updateComplete;
+  let updated;
+  editor.addEventListener('config-changed', e => { updated = e.detail.config; });
+  const picker = [...editor.shadowRoot.querySelectorAll('ha-selector')].find(el => el.selector.ui_color);
+  picker?.dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'blue' } }));
+  check(updated?.color === 'blue', 'Editor saves color');
+  picker?.dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'state' } }));
+  check(updated?.color === undefined, 'Editor restores theme color');
+  for (const option of ['fill_from_bottom', 'hide_last_changed']) {
+    const toggle = editor.shadowRoot.querySelector(`ha-switch[name="${option}"]`);
+    if (toggle) {
+      toggle.checked = true;
+      toggle.dispatchEvent(new Event('change'));
+    }
+    check(updated?.[option] === true, `Editor saves ${option}`);
+  }
+  document.querySelector('#results').textContent = failures.length ? `FAIL: ${failures.join('; ')}` : 'PASS';
+</script>

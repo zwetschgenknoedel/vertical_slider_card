@@ -4,12 +4,10 @@ import {
   HomeAssistant,
   LovelaceCard,
   handleAction,
-  hasAction as helperHasAction,
-  computeStateDisplay,
 } from 'custom-card-helpers';
+import type { HassEntity } from 'home-assistant-js-websocket';
 import {
   VerticalSliderCardConfig,
-  FeatureConfig,
   CoverEntityFeature,
 } from './types';
 import { CARD_TAG, CARD_VERSION, EDITOR_TAG, DEBOUNCE_MS } from './const';
@@ -82,7 +80,8 @@ export class VerticalSliderCard extends LitElement implements LovelaceCard {
     if (!oldHass) return true;
 
     const entityId = this._config.entity;
-    return oldHass.states[entityId] !== this.hass.states[entityId];
+    return oldHass.language !== this.hass.language ||
+      oldHass.states[entityId] !== this.hass.states[entityId];
   }
 
   protected render() {
@@ -117,6 +116,8 @@ export class VerticalSliderCard extends LitElement implements LovelaceCard {
 
     const icon = this._config.icon || stateObj.attributes.icon || 'mdi:window-shutter';
     const hideState = this._config.hide_state === true;
+    // Older configurations used hide_state to hide the entire footer.
+    const showTime = !(this._config.hide_last_changed ?? hideState) && stateObj.last_changed;
 
     return html`
       <ha-card
@@ -144,6 +145,7 @@ export class VerticalSliderCard extends LitElement implements LovelaceCard {
                   .value="${position}"
                   .disabled="${isUnavailable}"
                   .color="${sliderColor}"
+                  .fillFromBottom="${this._config.fill_from_bottom === true}"
                   @value-changed="${this._onSliderChanged}"
                 ></vertical-cover-slider>
               </div>`
@@ -154,11 +156,11 @@ export class VerticalSliderCard extends LitElement implements LovelaceCard {
 
         ${this._renderTiltFeature(supportedFeatures)}
 
-        ${!hideState
+        ${!hideState || showTime
           ? html`
             <div class="footer">
-              <div class="state-text">${stateDisplay}</div>
-              ${stateObj.last_changed
+              ${!hideState ? html`<div class="state-text">${stateDisplay}</div>` : nothing}
+              ${showTime
                 ? html`<ha-relative-time
                     .hass="${this.hass}"
                     .datetime="${stateObj.last_changed}"
@@ -171,25 +173,18 @@ export class VerticalSliderCard extends LitElement implements LovelaceCard {
     `;
   }
 
-  private _computeStateDisplay(stateObj: any): string {
-    const state = stateObj.state;
-    const position: number | undefined =
-      stateObj.attributes.current_position;
-
-    // Use HA's localize for state names
-    const localizedState =
-      this.hass.localize(`component.cover.entity_component._.state.${state}`) ||
-      state;
-
-    if (
-      (state === 'open' || state === 'closing') &&
-      position !== undefined &&
-      position !== 100
-    ) {
-      return `${localizedState} \u00B7 ${position} %`;
+  private _computeStateDisplay({ state, attributes }: HassEntity): string {
+    const localizeState = (value: string) =>
+      this.hass.localize(`component.cover.entity_component._.state.${value}`) || value;
+    const position = attributes.current_position;
+    if (!['open', 'opening', 'closing'].includes(state) || !Number.isFinite(position)) {
+      return localizeState(state);
     }
+    if (position === 0) return localizeState('closed');
 
-    return localizedState;
+    const language = this.hass.language;
+    const open = language.startsWith('de') ? 'offen' : localizeState('open').toLocaleLowerCase(language);
+    return `${position} % ${open}`;
   }
 
   private _computeColor(): string {

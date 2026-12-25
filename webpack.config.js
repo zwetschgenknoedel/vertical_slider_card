@@ -1,4 +1,5 @@
 const path = require('path');
+const TerserPlugin = require('terser-webpack-plugin');
 
 module.exports = (env, argv) => {
   const isProduction = argv.mode === 'production';
@@ -24,6 +25,12 @@ module.exports = (env, argv) => {
     },
     optimization: {
       minimize: isProduction,
+      minimizer: [
+        new TerserPlugin({
+          extractComments: false,
+          terserOptions: { format: { comments: 'some' } },
+        }),
+      ],
     },
     devtool: isProduction ? false : 'source-map',
     devServer: {

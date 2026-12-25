@@ -53,6 +53,29 @@ features:
   </tr>
 </table>
 
+### Roof window
+
+```yaml
+type: custom:vertical-slider-card
+entity: cover.roof_window
+color: blue
+fill_from_bottom: true
+hide_last_changed: true
+features:
+  - type: cover-position
+grid_options:
+  columns: 4
+  rows: 5
+```
+
+With `fill_from_bottom`, a closed window has an empty bar and the handle at
+the bottom. Drag up to open it. At 100% the bar is full. The direction of
+the fill never changes the position sent to Home Assistant.
+
+The slider and optional buttons adapt to the available width, including
+4, 5 and 6 columns in a Sections dashboard. The card keeps 12 px of side
+padding and 8 px between the controls and the header or footer.
+
 ## Features
 
 - Vertical slider matching the native HA cover popup behavior
@@ -60,8 +83,9 @@ features:
 - Full HA theme support — all colors derived from the active dashboard theme
 - Open / Close / Stop buttons beside the slider
 - Toggle slider and buttons independently via features
-- Hide icon and/or state for compact layouts
-- Responsive tooltip (auto-positions left or right based on space)
+- Show the closed state or the percentage open when the position is known
+- Hide the icon, state and last-changed time independently
+- Responsive tooltip (centered on the slider if neither side has room)
 - Visual card editor
 - Localization follows HA language setting
 - HACS compatible
@@ -93,9 +117,11 @@ features:
 | `entity` | string | **required** | Cover entity ID |
 | `name` | string | Entity name | Override display name |
 | `icon` | string | Entity icon | Override icon |
-| `color` | string | Theme color | Color token (e.g. `purple`, `blue`) |
+| `color` | string | Theme color | Fill color from the visual editor or a Home Assistant color token (e.g. `purple`, `blue`) |
+| `fill_from_bottom` | boolean | `false` | Fill upward as the cover opens instead of downward as it closes |
 | `hide_icon` | boolean | `false` | Hide the icon in the header |
-| `hide_state` | boolean | `false` | Hide state and last-changed |
+| `hide_state` | boolean | `false` | Hide the state text |
+| `hide_last_changed` | boolean | Same as `hide_state` | Hide the timestamp. Set to `false` to show it even when the state is hidden. |
 | `tap_action` | action | `more-info` | Tap action on card body |
 | `hold_action` | action | `none` | Hold action |
 | `double_tap_action` | action | `none` | Double tap action |
@@ -108,7 +134,7 @@ features:
 | `cover-position` | Show the vertical position slider |
 | `cover-open-close` | Open / Stop / Close buttons beside the slider |
 
-Without any features, the card shows just the header and footer. Add `cover-position` for the slider, `cover-open-close` for the buttons, or both.
+With no features or an empty list, the slider is shown by default. Use `cover-open-close` alone for buttons only, or combine it with `cover-position` for both.
 
 ## Development
 
@@ -118,6 +144,9 @@ npm run build        # Production build
 npm run watch        # Development with file watching
 npm start            # Dev server on port 5000
 ```
+
+After building, open `tests/card.html` in a browser. It checks the built card
+against simulated Home Assistant data and displays `PASS` or a list of failures.
 
 ## License
 

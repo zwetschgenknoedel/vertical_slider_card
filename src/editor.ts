@@ -73,8 +73,13 @@ export class VerticalSliderCardEditor
     this._config = config;
   }
 
+  private _isLastChangedHidden(): boolean {
+    return this._config.hide_last_changed ?? this._config.hide_state ?? false;
+  }
+
   protected render() {
     if (!this.hass || !this._config) return nothing;
+    const german = this.hass.language.startsWith('de');
 
     return html`
       <!-- Entity -->
@@ -117,6 +122,28 @@ export class VerticalSliderCardEditor
         </div>
 
         <div class="editor-row">
+          <ha-selector
+            .hass="${this.hass}"
+            .label="${german ? 'Balkenfarbe' : 'Slider color'}"
+            .selector="${{ ui_color: { include_state: true, default_color: 'state' } }}"
+            .value="${this._config.color || 'state'}"
+            @value-changed="${this._colorChanged}"
+          ></ha-selector>
+        </div>
+
+        <div class="editor-row">
+          <ha-formfield
+            .label="${german ? 'Von unten füllen (Dachfenster)' : 'Fill from bottom (roof window)'}"
+          >
+            <ha-switch
+              name="fill_from_bottom"
+              .checked="${this._config.fill_from_bottom === true}"
+              @change="${this._fillDirectionChanged}"
+            ></ha-switch>
+          </ha-formfield>
+        </div>
+
+        <div class="editor-row">
           <ha-formfield
             .label="${this.hass.localize?.('ui.panel.lovelace.editor.card.generic.show_icon') || 'Symbol anzeigen'}"
           >
@@ -134,6 +161,16 @@ export class VerticalSliderCardEditor
             <ha-switch
               .checked="${this._config.hide_state || false}"
               @change="${this._hideStateChanged}"
+            ></ha-switch>
+          </ha-formfield>
+        </div>
+
+        <div class="editor-row">
+          <ha-formfield .label="${german ? 'Letzte Änderung ausblenden' : 'Hide last changed'}">
+            <ha-switch
+              name="hide_last_changed"
+              .checked="${this._isLastChangedHidden()}"
+              @change="${this._toggleLastChanged}"
             ></ha-switch>
           </ha-formfield>
         </div>
@@ -198,6 +235,15 @@ export class VerticalSliderCardEditor
     this._updateConfig({ icon: ev.detail.value || undefined });
   }
 
+  private _colorChanged(ev: CustomEvent): void {
+    const color = ev.detail.value;
+    this._updateConfig({ color: color && color !== 'state' ? color : undefined });
+  }
+
+  private _fillDirectionChanged(ev: Event): void {
+    this._updateConfig({ fill_from_bottom: (ev.target as HTMLInputElement).checked || undefined });
+  }
+
   private _hideIconChanged(ev: Event): void {
     const target = ev.target as HTMLInputElement;
     // Switch shows "show icon", so checked=true means hide_icon=false
@@ -206,7 +252,14 @@ export class VerticalSliderCardEditor
 
   private _hideStateChanged(ev: Event): void {
     const target = ev.target as HTMLInputElement;
-    this._updateConfig({ hide_state: target.checked || undefined });
+    this._updateConfig({
+      hide_state: target.checked || undefined,
+      hide_last_changed: this._isLastChangedHidden(),
+    });
+  }
+
+  private _toggleLastChanged(ev: Event): void {
+    this._updateConfig({ hide_last_changed: (ev.target as HTMLInputElement).checked });
   }
 
   private _featureToggled(ev: Event, type: string): void {

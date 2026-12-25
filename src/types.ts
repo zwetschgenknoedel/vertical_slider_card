@@ -8,9 +8,11 @@ export interface VerticalSliderCardConfig extends LovelaceCardConfig {
   name?: string;
   icon?: string;
   color?: string;
+  fill_from_bottom?: boolean;
   show_entity_picture?: boolean;
   vertical?: boolean;
   hide_state?: boolean;
+  hide_last_changed?: boolean;
   hide_icon?: boolean;
 
   // Interactions

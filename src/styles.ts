@@ -26,7 +26,7 @@ export const cardStyles = css`
     width: 100%;
     justify-content: center;
     flex-shrink: 0;
-    margin-bottom: 2px;
+    margin-bottom: 8px;
     color: var(--primary-text-color);
   }
 
@@ -48,7 +48,7 @@ export const cardStyles = css`
     text-align: center;
     width: 100%;
     flex-shrink: 0;
-    margin-top: 2px;
+    margin-top: 8px;
   }
 
   .state-text {
@@ -71,7 +71,7 @@ export const cardStyles = css`
     display: flex;
     justify-content: center;
     align-items: stretch;
-    gap: 12px;
+    gap: clamp(6px, 7%, 12px);
     width: 100%;
     min-height: 0;
     padding: 0;
@@ -79,8 +79,15 @@ export const cardStyles = css`
 
   .slider-container {
     display: flex;
+    flex: 0 1 var(--slider-width, 78px);
+    min-width: 0;
     justify-content: center;
     align-items: stretch;
+  }
+
+  vertical-cover-slider {
+    width: 100%;
+    min-width: 0;
   }
 
   /* Side buttons: vertical column next to slider, full height */
@@ -88,7 +95,8 @@ export const cardStyles = css`
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    flex-shrink: 0;
+    flex: 0 1 64px;
+    min-width: 0;
   }
 
   .cover-btn {
@@ -96,8 +104,8 @@ export const cardStyles = css`
     align-items: center;
     justify-content: center;
     flex: 1;
-    min-height: 48px;
-    width: 64px;
+    min-height: 0;
+    width: 100%;
     border: none;
     padding: 0;
     margin: 0;
@@ -149,7 +157,6 @@ export const sliderStyles = css`
     height: 100%;
     min-height: 0;
     --slider-color: var(--state-cover-color, var(--primary-color));
-    --slider-bg: color-mix(in srgb, var(--slider-color) 20%, transparent);
   }
 
   .container {
@@ -176,7 +183,7 @@ export const sliderStyles = css`
   .slider-track-bg {
     position: absolute;
     inset: 0;
-    background: var(--slider-bg);
+    background: var(--slider-bg, color-mix(in srgb, var(--slider-color) 20%, transparent));
   }
 
   .slider-track-fill {
@@ -187,6 +194,16 @@ export const sliderStyles = css`
     background: var(--slider-color);
     border-radius: 14px 14px 8px 8px;
     transition: height var(--transition-duration, 180ms) ease-in-out;
+  }
+
+  .slider-track-fill.from-bottom {
+    top: auto;
+    bottom: 0;
+    border-radius: 8px 8px 14px 14px;
+  }
+
+  .from-bottom + .slider-handle {
+    box-shadow: 0 0 2px rgba(0, 0, 0, 0.6);
   }
 
   :host([pressed]) .slider-track-fill {
@@ -230,6 +247,11 @@ export const sliderStyles = css`
   .tooltip.right {
     left: 100%;
     text-align: left;
+  }
+
+  .tooltip.center {
+    left: 50%;
+    transform: translate(-50%, -50%);
   }
 
   :host([pressed]) .tooltip {

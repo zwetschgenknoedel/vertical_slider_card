@@ -13,10 +13,11 @@ export class VerticalCoverSlider extends LitElement {
   @property({ type: Number }) step = 1;
   @property({ type: Boolean }) disabled = false;
   @property({ type: String }) color = '';
+  @property({ type: Boolean }) fillFromBottom = false;
 
   @state() private _pressed = false;
   @state() private _localValue: number | null = null;
-  @state() private _tooltipSide: 'left' | 'right' = 'left';
+  @state() private _tooltipSide: 'left' | 'right' | 'center' = 'left';
 
   private _activePointerId: number | null = null;
 
@@ -34,21 +35,14 @@ export class VerticalCoverSlider extends LitElement {
     return this._localValue ?? this.value;
   }
 
-  /** Fill height as fraction (0-1). Closed=0% position means fill=100%. */
-  private get _fillFraction(): number {
-    const val = this._displayValue;
-    return 1 - (val - this.min) / (this.max - this.min);
-  }
-
   render() {
-    const fillPct = this._fillFraction * 100;
+    const openPct = (this._displayValue - this.min) / (this.max - this.min) * 100;
     const colorStyle = this.color ? `--slider-color: ${this.color}` : '';
 
-    // Fill and handle use the same formula base.
-    // Fill: min 26px at 100% open, 100% at 0% closed.
-    // Handle: always 13px above fill bottom (centered in 26px cap).
-    const fillHeight = `calc(26px + ${fillPct} * (100% - 26px) / 100)`;
-    const handleTop = `calc(26px + ${fillPct} * (100% - 26px) / 100 - 15px)`;
+    // Keep the same handle travel and HA position for both fill directions.
+    const travel = `${100 - openPct} * (100% - 26px) / 100`;
+    const handleTop = `calc(11px + ${travel})`;
+    const fillHeight = this.fillFromBottom ? `${openPct}%` : `calc(26px + ${travel})`;
 
     return html`
       <div class="container" style="${colorStyle}">
@@ -66,7 +60,7 @@ export class VerticalCoverSlider extends LitElement {
           @keydown="${this._onKeyDown}"
         >
           <div class="slider-track-bg"></div>
-          <div class="slider-track-fill"
+          <div class="slider-track-fill ${this.fillFromBottom ? 'from-bottom' : ''}"
                style="height: ${fillHeight}"></div>
           <div class="slider-handle"
                style="top: ${handleTop}"></div>
@@ -117,7 +111,8 @@ export class VerticalCoverSlider extends LitElement {
     if (cardEl) {
       const cardRect = cardEl.getBoundingClientRect();
       const spaceLeft = sliderRect.left - cardRect.left;
-      this._tooltipSide = spaceLeft >= 45 ? 'left' : 'right';
+      const spaceRight = cardRect.right - sliderRect.right;
+      this._tooltipSide = spaceLeft >= 50 ? 'left' : spaceRight >= 50 ? 'right' : 'center';
     } else {
       // Fallback: use viewport
       this._tooltipSide = sliderRect.left >= 50 ? 'left' : 'right';
@@ -156,18 +151,16 @@ export class VerticalCoverSlider extends LitElement {
 
     switch (e.key) {
       case 'ArrowUp':
-        // Up arrow = decrease position (more closed)
-        newValue = this._clampAndStep(current - this.step);
-        break;
-      case 'ArrowDown':
-        // Down arrow = increase position (more open)
         newValue = this._clampAndStep(current + this.step);
         break;
+      case 'ArrowDown':
+        newValue = this._clampAndStep(current - this.step);
+        break;
       case 'PageUp':
-        newValue = this._clampAndStep(current - 10);
+        newValue = this._clampAndStep(current + 10);
         break;
       case 'PageDown':
-        newValue = this._clampAndStep(current + 10);
+        newValue = this._clampAndStep(current - 10);
         break;
       case 'Home':
         newValue = this.min;
