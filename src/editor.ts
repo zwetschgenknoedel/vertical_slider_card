@@ -2,7 +2,7 @@ import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { HomeAssistant, fireEvent, LovelaceCardEditor } from 'custom-card-helpers';
 import { VerticalSliderCardConfig, FeatureConfig } from './types';
-import { EDITOR_TAG } from './const';
+import { DEFAULT_FEATURES, EDITOR_TAG } from './const';
 
 const FEATURE_TYPES = [
   'cover-open-close',
@@ -37,12 +37,6 @@ export class VerticalSliderCardEditor
       margin-bottom: 8px;
     }
 
-    .editor-row label {
-      font-size: 12px;
-      color: var(--secondary-text-color);
-      margin-bottom: 4px;
-    }
-
     .feature-toggles {
       display: flex;
       flex-direction: column;
@@ -63,7 +57,6 @@ export class VerticalSliderCardEditor
     }
 
     ha-selector,
-    ha-textfield,
     ha-icon-picker {
       width: 100%;
     }
@@ -80,6 +73,7 @@ export class VerticalSliderCardEditor
   protected render() {
     if (!this.hass || !this._config) return nothing;
     const german = this.hass.language.startsWith('de');
+    const entityName = this.hass.states[this._config.entity]?.attributes.friendly_name;
 
     return html`
       <!-- Entity -->
@@ -101,15 +95,17 @@ export class VerticalSliderCardEditor
       <!-- Content -->
       <div class="editor-section">
         <div class="editor-section-title">
-          ${this.hass.localize?.('ui.panel.lovelace.editor.card.generic.appearance') || this.hass.localize?.('ui.panel.lovelace.editor.card.tile.appearance') || 'Darstellung'}
+          ${this.hass.localize?.('ui.panel.lovelace.editor.card.generic.appearance') || this.hass.localize?.('ui.panel.lovelace.editor.card.tile.appearance') || (german ? 'Darstellung' : 'Appearance')}
         </div>
 
         <div class="editor-row">
-          <ha-textfield
-            .label="${this.hass.localize?.('ui.panel.lovelace.editor.card.generic.name') || 'Name'}"
+          <ha-selector
+            .hass="${this.hass}"
+            .label="${german ? 'Kartenname' : 'Card name'}"
+            .selector="${{ text: { placeholder: entityName } }}"
             .value="${this._config.name || ''}"
-            @input="${this._nameChanged}"
-          ></ha-textfield>
+            @value-changed="${this._nameChanged}"
+          ></ha-selector>
         </div>
 
         <div class="editor-row">
@@ -132,54 +128,49 @@ export class VerticalSliderCardEditor
         </div>
 
         <div class="editor-row">
-          <ha-formfield
-            .label="${german ? 'Von unten füllen (Dachfenster)' : 'Fill from bottom (roof window)'}"
+          <ha-switch
+            name="fill_from_bottom"
+            .checked="${this._config.fill_from_bottom === true}"
+            @change="${this._fillDirectionChanged}"
           >
-            <ha-switch
-              name="fill_from_bottom"
-              .checked="${this._config.fill_from_bottom === true}"
-              @change="${this._fillDirectionChanged}"
-            ></ha-switch>
-          </ha-formfield>
+            ${german ? 'Von unten füllen (Dachfenster)' : 'Fill from bottom (roof window)'}
+          </ha-switch>
         </div>
 
         <div class="editor-row">
-          <ha-formfield
-            .label="${this.hass.localize?.('ui.panel.lovelace.editor.card.generic.show_icon') || 'Symbol anzeigen'}"
+          <ha-switch
+            .checked="${this._config.hide_icon !== true}"
+            @change="${this._showIconChanged}"
           >
-            <ha-switch
-              .checked="${this._config.hide_icon !== true}"
-              @change="${this._hideIconChanged}"
-            ></ha-switch>
-          </ha-formfield>
+            ${this.hass.localize?.('ui.panel.lovelace.editor.card.generic.show_icon') ||
+              (german ? 'Symbol anzeigen' : 'Show icon')}
+          </ha-switch>
         </div>
 
         <div class="editor-row">
-          <ha-formfield
-            .label="${this.hass.localize?.('ui.panel.lovelace.editor.card.tile.hide_state') || 'Zustand ausblenden'}"
+          <ha-switch
+            .checked="${this._config.hide_state !== true}"
+            @change="${this._showStateChanged}"
           >
-            <ha-switch
-              .checked="${this._config.hide_state || false}"
-              @change="${this._hideStateChanged}"
-            ></ha-switch>
-          </ha-formfield>
+            ${german ? 'Zustand anzeigen' : 'Show state'}
+          </ha-switch>
         </div>
 
         <div class="editor-row">
-          <ha-formfield .label="${german ? 'Letzte Änderung ausblenden' : 'Hide last changed'}">
-            <ha-switch
-              name="hide_last_changed"
-              .checked="${this._isLastChangedHidden()}"
-              @change="${this._toggleLastChanged}"
-            ></ha-switch>
-          </ha-formfield>
+          <ha-switch
+            name="show_last_changed"
+            .checked="${!this._isLastChangedHidden()}"
+            @change="${this._showTimestampChanged}"
+          >
+            ${german ? 'Letzte Änderung anzeigen' : 'Show last changed'}
+          </ha-switch>
         </div>
       </div>
 
       <!-- Features -->
       <div class="editor-section">
         <div class="editor-section-title">
-          ${this.hass.localize?.('ui.panel.lovelace.editor.card.tile.features') || 'Features'}
+          ${german ? 'Welche Bedienelemente sollen angezeigt werden?' : 'Which Controls should be displayed?'}
         </div>
 
         <div class="feature-toggles">
@@ -199,10 +190,8 @@ export class VerticalSliderCardEditor
     `;
   }
 
-  private _hasFeature(type: string): boolean {
-    return (
-      this._config.features?.some((f) => f.type === type) ?? false
-    );
+  private _hasFeature(type: FeatureConfig['type']): boolean {
+    return (this._config.features ?? DEFAULT_FEATURES).some((f) => f.type === type);
   }
 
   private _featureLabel(type: string): string {
@@ -226,9 +215,8 @@ export class VerticalSliderCardEditor
     this._updateConfig({ entity: value });
   }
 
-  private _nameChanged(ev: Event): void {
-    const target = ev.target as HTMLInputElement;
-    this._updateConfig({ name: target.value || undefined });
+  private _nameChanged(ev: CustomEvent<{ value?: string }>): void {
+    this._updateConfig({ name: ev.detail.value || undefined });
   }
 
   private _iconChanged(ev: CustomEvent): void {
@@ -244,35 +232,27 @@ export class VerticalSliderCardEditor
     this._updateConfig({ fill_from_bottom: (ev.target as HTMLInputElement).checked || undefined });
   }
 
-  private _hideIconChanged(ev: Event): void {
+  private _showIconChanged(ev: Event): void {
     const target = ev.target as HTMLInputElement;
-    // Switch shows "show icon", so checked=true means hide_icon=false
     this._updateConfig({ hide_icon: !target.checked || undefined });
   }
 
-  private _hideStateChanged(ev: Event): void {
+  private _showStateChanged(ev: Event): void {
     const target = ev.target as HTMLInputElement;
     this._updateConfig({
-      hide_state: target.checked || undefined,
+      hide_state: !target.checked || undefined,
       hide_last_changed: this._isLastChangedHidden(),
     });
   }
 
-  private _toggleLastChanged(ev: Event): void {
-    this._updateConfig({ hide_last_changed: (ev.target as HTMLInputElement).checked });
+  private _showTimestampChanged(ev: Event): void {
+    this._updateConfig({ hide_last_changed: !(ev.target as HTMLInputElement).checked });
   }
 
-  private _featureToggled(ev: Event, type: string): void {
+  private _featureToggled(ev: Event, type: FeatureConfig['type']): void {
     const checked = (ev.target as HTMLInputElement).checked;
-    const features = [...(this._config.features || [])];
-
-    if (checked) {
-      features.push({ type } as FeatureConfig);
-    } else {
-      const index = features.findIndex((f) => f.type === type);
-      if (index >= 0) features.splice(index, 1);
-    }
-
+    const features = (this._config.features ?? DEFAULT_FEATURES).filter((f) => f.type !== type);
+    if (checked) features.push({ type });
     this._updateConfig({ features });
   }
 

@@ -40,7 +40,37 @@
   const roof = { fill_from_bottom: true, color: 'blue', hide_last_changed: true };
   const closed = await render(0);
   check(closed.fill.offsetHeight === closed.track.offsetHeight, 'Default: closed shutter is full');
-  check(get('ha-relative-time'), 'Time visible by default');
+  const time = get('ha-relative-time');
+  time.textContent = 'vor 5 Minuten';
+  const primary = get('ha-tile-info .primary[slot="primary"]');
+  const secondary = get('ha-tile-info .secondary[slot="secondary"]');
+  check(primary?.contains(get('.entity-name')) && secondary?.contains(get('.state-text')) &&
+    secondary?.contains(time), 'Use HA tile slots for title and details');
+  check(primary && primary.offsetWidth === secondary?.offsetWidth &&
+    primary.offsetWidth === get('.header').clientWidth, 'Both tile lines use the full header width');
+  const titleRect = get('.entity-name').getBoundingClientRect();
+  const stateRect = get('.state-text').getBoundingClientRect();
+  const timeRect = time.getBoundingClientRect();
+  check(stateRect.top >= titleRect.bottom && stateRect.top - titleRect.bottom <= 4 &&
+    timeRect.top >= stateRect.bottom && closed.track.getBoundingClientRect().top - timeRect.bottom >= 8,
+    'Title, state and timestamp appear together above the slider');
+  check(getComputedStyle(get('.state-text')).fontSize === '12px', 'Status smaller than title');
+  card.style.width = '84px';
+  check(get('.state-text').scrollWidth <= get('.header').clientWidth, 'Closed label fits narrow card');
+  const twoColumns = { grid_options: { columns: 2 } };
+  await render(0, twoColumns);
+  check(get('.state-text').textContent === 'zu', 'Short German closed label at two columns');
+  await render(0, twoColumns, 'closing');
+  check(get('.state-text').textContent === 'zu', 'Zero position uses the same short label');
+  await render(35, twoColumns);
+  check(get('.state-text').textContent === '35 % offen', 'Two columns keep the percentage open');
+  await render(0, twoColumns);
+  card.hass = { ...card.hass, language: 'en', localize: () => 'Closed' };
+  await card.updateComplete;
+  check(get('.state-text').textContent === 'Closed', 'Other languages keep their localized label');
+  await render(0, { grid_options: { columns: 3 } });
+  check(get('.state-text').textContent === 'Geschlossen', 'Three columns keep the full German label');
+  card.style.width = '160px';
   await render(0, roof);
   check(!closed.fill.offsetHeight, 'Closed roof window is empty');
   check(get('.state-text').textContent === 'Geschlossen', 'Closed label');
@@ -62,9 +92,10 @@
   await render(undefined, {}, 'open');
   check(get('.state-text').textContent === 'Geöffnet', 'No invented position');
   await render(35, { hide_state: true });
-  check(!get('.footer'), 'Legacy hide_state still hides the footer');
+  check(!get('.state-text') && !get('ha-relative-time') && !get('[slot="secondary"]'),
+    'Legacy hide_state hides both lines without leaving an empty row');
   await render(35, { hide_state: true, hide_last_changed: false });
-  check(!get('.state-text') && get('ha-relative-time'), 'Timestamp can be shown alone');
+  check(!get('.state-text') && get('.header ha-relative-time'), 'Timestamp can be shown alone under title');
 
   for (const buttons of [false, true]) {
     const features = [...config.features];
@@ -77,8 +108,8 @@
       const right = (get('.side-buttons') || track).getBoundingClientRect().right;
       check(rect.width > 0 && rect.left - bounds.left >= 12 && bounds.right - right >= 12,
         `Side padding at ${width}px, buttons: ${buttons}`);
-      check(rect.top - get('.header').getBoundingClientRect().bottom >= 8 &&
-        get('.footer').getBoundingClientRect().top - rect.bottom >= 8, 'Vertical spacing');
+      check(rect.top - get('.state-text').getBoundingClientRect().bottom >= 8 &&
+        bounds.bottom - rect.bottom >= 8, 'Vertical spacing');
     }
   }
 
@@ -106,18 +137,101 @@
   await editor.updateComplete;
   let updated;
   editor.addEventListener('config-changed', e => { updated = e.detail.config; });
+  const nameField = [...editor.shadowRoot.querySelectorAll('ha-selector')].find(el => el.selector.text);
+  check(nameField?.label === 'Kartenname' && nameField.selector.text.placeholder === 'Dachfenster',
+    'The optional card name shows the entity name as a placeholder');
+  if (nameField) {
+    nameField.dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'Fenster OG' } }));
+    await editor.updateComplete;
+    check(updated?.name === 'Fenster OG' && nameField.value === 'Fenster OG' && updated.entity === entity,
+      'Custom name is saved independently of the entity');
+    card.setConfig(updated);
+    await card.updateComplete;
+    check(get('.entity-name').textContent === 'Fenster OG' &&
+      card.hass.states[entity].attributes.friendly_name === 'Dachfenster', 'Only the card title changes');
+    nameField.dispatchEvent(new CustomEvent('value-changed', { detail: { value: '' } }));
+    card.setConfig(updated);
+    await card.updateComplete;
+    check(updated.name === undefined && get('.entity-name').textContent === 'Dachfenster',
+      'Clearing the custom name restores the entity name');
+  }
+  const appearanceSwitches = editor.shadowRoot.querySelectorAll('.editor-row ha-switch');
+  const labels = ['Von unten füllen (Dachfenster)', 'Symbol anzeigen', 'Zustand anzeigen', 'Letzte Änderung anzeigen'];
+  check(appearanceSwitches.length === labels.length &&
+    labels.every((label, i) => appearanceSwitches[i].textContent.trim() === label),
+    'All four appearance switches supply their visible label directly to ha-switch');
+  const controlsHeading = () => editor.shadowRoot.querySelector('.feature-toggles')
+    .previousElementSibling.textContent.trim();
+  check(controlsHeading() === 'Welche Bedienelemente sollen angezeigt werden?', 'German controls heading');
+  editor.hass = { ...card.hass, language: 'en' };
+  await editor.updateComplete;
+  check(controlsHeading() === 'Which Controls should be displayed?', 'English controls heading');
+  editor.hass = card.hass;
+  await editor.updateComplete;
   const picker = [...editor.shadowRoot.querySelectorAll('ha-selector')].find(el => el.selector.ui_color);
   picker?.dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'blue' } }));
   check(updated?.color === 'blue', 'Editor saves color');
   picker?.dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'state' } }));
   check(updated?.color === undefined, 'Editor restores theme color');
-  for (const option of ['fill_from_bottom', 'hide_last_changed']) {
-    const toggle = editor.shadowRoot.querySelector(`ha-switch[name="${option}"]`);
-    if (toggle) {
-      toggle.checked = true;
-      toggle.dispatchEvent(new Event('change'));
-    }
-    check(updated?.[option] === true, `Editor saves ${option}`);
+  async function setSwitch(toggle, checked) {
+    toggle.checked = checked;
+    toggle.dispatchEvent(new Event('change'));
+    await editor.updateComplete;
+    card.setConfig(updated);
+    await card.updateComplete;
   }
+  const [direction, icon, state, timestamp] = appearanceSwitches;
+  await setSwitch(direction, true);
+  check(updated.fill_from_bottom === true, 'Editor saves fill direction');
+  check(icon.checked && state.checked && timestamp.checked, 'Visible items have enabled switches');
+  await setSwitch(icon, false);
+  check(updated.hide_icon && !get('.header ha-icon'), 'Disabling the icon hides it');
+  await setSwitch(state, false);
+  check(updated.hide_state && updated.hide_last_changed === false &&
+    !get('.state-text') && get('ha-relative-time'), 'Hiding the state leaves the time visible');
+  await setSwitch(timestamp, false);
+  check(updated.hide_last_changed && !get('ha-relative-time'), 'Disabling the time hides it');
+  editor.setConfig({ entity, hide_state: true });
+  await editor.updateComplete;
+  check(!state.checked && !timestamp.checked, 'Legacy hide_state disables both switches');
+  await setSwitch(state, true);
+  check(get('.state-text') && !get('ha-relative-time'), 'Showing the state preserves hidden time');
+  await setSwitch(timestamp, true);
+  check(get('ha-relative-time') && !updated.hide_last_changed, 'Showing the time clears its hidden flag');
+
+  const [buttons, position] = editor.shadowRoot.querySelectorAll('.feature-toggle ha-switch');
+  check(position.checked && !buttons.checked && get('vertical-cover-slider'),
+    'Omitted features default to the slider in both card and editor');
+  await setSwitch(buttons, true);
+  check(get('.side-buttons') && get('vertical-cover-slider'), 'Adding buttons preserves the default slider');
+  await setSwitch(position, false);
+  check(get('.side-buttons') && !get('vertical-cover-slider'), 'Buttons alone');
+  await setSwitch(buttons, false);
+  check(updated.features.length === 0 && get('.header') && !get('.slider-area') &&
+    !get('.bottom-features'), 'Explicitly empty features show just the header');
+  card.style.height = 'auto';
+  check(card.offsetHeight < 100 && card.getGridOptions().min_rows === 1,
+    'Header-only card does not reserve slider height');
+  card.style.height = '280px';
+  await setSwitch(position, true);
+  check(get('vertical-cover-slider') && !get('.side-buttons'), 'Slider can be re-enabled on its own');
+  // Simulate the tile component loading after the card, as on a lazy-loaded dashboard.
+  customElements.define('ha-tile-info', class extends HTMLElement {
+    constructor() {
+      super();
+      this.attachShadow({ mode: 'open' }).innerHTML = `
+        <style>
+          slot { display: flex; width: 100%; }
+          slot[name=primary] { font-size: var(--ha-font-size-m); }
+          slot[name=secondary] { font-size: var(--ha-tile-info-secondary-font-size, var(--ha-font-size-s)); }
+        </style>
+        <slot name="primary"></slot><slot name="secondary"></slot>`;
+    }
+  });
+  card.style.setProperty('--ha-font-size-m', '16px');
+  card.style.setProperty('--ha-font-size-s', '13px');
+  await render(35);
+  check(getComputedStyle(get('.entity-name')).fontSize === '16px' &&
+    getComputedStyle(get('.state-text')).fontSize === '13px', 'Loaded tile uses theme typography');
   document.querySelector('#results').textContent = failures.length ? `FAIL: ${failures.join('; ')}` : 'PASS';
 </script>

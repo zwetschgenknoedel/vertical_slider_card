@@ -10,7 +10,7 @@ import {
   VerticalSliderCardConfig,
   CoverEntityFeature,
 } from './types';
-import { CARD_TAG, CARD_VERSION, EDITOR_TAG, DEBOUNCE_MS } from './const';
+import { CARD_TAG, CARD_VERSION, EDITOR_TAG, DEBOUNCE_MS, DEFAULT_FEATURES } from './const';
 import { cardStyles } from './styles';
 import { actionHandler, hasAction } from './action-handler';
 import './slider';
@@ -59,16 +59,21 @@ export class VerticalSliderCard extends LitElement implements LovelaceCard {
     };
   }
 
+  private _isHeaderOnly(): boolean {
+    return this._config?.features?.length === 0;
+  }
+
   public getCardSize(): number {
-    return 6;
+    return this._isHeaderOnly() ? 2 : 6;
   }
 
   public getGridOptions() {
+    const headerOnly = this._isHeaderOnly();
     return {
       columns: 6,
-      rows: 5,
+      rows: headerOnly ? 'auto' : 5,
       min_columns: 2,
-      min_rows: 4,
+      min_rows: headerOnly ? 1 : 4,
     };
   }
 
@@ -104,7 +109,6 @@ export class VerticalSliderCard extends LitElement implements LovelaceCard {
     const entityName =
       this._config.name || stateObj.attributes.friendly_name || '';
     const stateDisplay = this._computeStateDisplay(stateObj);
-    const sliderColor = this._computeColor();
     const supportedFeatures: number =
       stateObj.attributes.supported_features ?? 0;
 
@@ -116,74 +120,62 @@ export class VerticalSliderCard extends LitElement implements LovelaceCard {
 
     const icon = this._config.icon || stateObj.attributes.icon || 'mdi:window-shutter';
     const hideState = this._config.hide_state === true;
-    // Older configurations used hide_state to hide the entire footer.
+    // Older configurations used hide_state to hide both lines.
     const showTime = !(this._config.hide_last_changed ?? hideState) && stateObj.last_changed;
 
     return html`
       <ha-card
+        ?header-only="${this._isHeaderOnly()}"
         @action="${this._handleAction}"
         .actionHandler="${actionHandler({
           hasHold: hasAction(this._config.hold_action),
           hasDoubleClick: hasAction(this._config.double_tap_action),
         })}"
       >
-        <div class="header">
-          ${this._config.hide_icon !== true
-            ? html`<ha-icon .icon="${icon}"></ha-icon>`
-            : nothing}
-          <span class="entity-name">${entityName}</span>
-        </div>
-
-        <div class="slider-area"
-             @pointerdown="${this._stopProp}"
-             @pointerup="${this._stopProp}"
-             @click="${this._stopProp}">
-          ${this._showVerticalSlider()
+        <ha-tile-info class="header">
+          <span slot="primary" class="primary">
+            ${this._config.hide_icon !== true
+              ? html`<ha-icon .icon="${icon}"></ha-icon>`
+              : nothing}
+            <span class="entity-name">${entityName}</span>
+          </span>
+          ${!hideState || showTime
             ? html`
-              <div class="slider-container">
-                <vertical-cover-slider
-                  .value="${position}"
-                  .disabled="${isUnavailable}"
-                  .color="${sliderColor}"
-                  .fillFromBottom="${this._config.fill_from_bottom === true}"
-                  @value-changed="${this._onSliderChanged}"
-                ></vertical-cover-slider>
-              </div>`
+              <span slot="secondary" class="secondary">
+                ${!hideState ? html`<span class="state-text">${stateDisplay}</span>` : nothing}
+                ${showTime
+                  ? html`<ha-relative-time
+                      .hass="${this.hass}"
+                      .datetime="${stateObj.last_changed}"
+                      class="last-changed"
+                    ></ha-relative-time>`
+                  : nothing}
+              </span>`
             : nothing}
+        </ha-tile-info>
 
-          ${this._renderSideButtons(supportedFeatures)}
-        </div>
-
+        ${this._renderControls(position, isUnavailable, supportedFeatures)}
         ${this._renderTiltFeature(supportedFeatures)}
-
-        ${!hideState || showTime
-          ? html`
-            <div class="footer">
-              ${!hideState ? html`<div class="state-text">${stateDisplay}</div>` : nothing}
-              ${showTime
-                ? html`<ha-relative-time
-                    .hass="${this.hass}"
-                    .datetime="${stateObj.last_changed}"
-                    class="last-changed"
-                  ></ha-relative-time>`
-                : nothing}
-            </div>`
-          : nothing}
       </ha-card>
     `;
   }
 
   private _computeStateDisplay({ state, attributes }: HassEntity): string {
-    const localizeState = (value: string) =>
-      this.hass.localize(`component.cover.entity_component._.state.${value}`) || value;
+    const language = this.hass.language;
+    const german = language.startsWith('de');
+    const localizeState = (value: string) => {
+      if (value === 'closed' && german && this._config.grid_options?.columns === 2) {
+        return 'zu';
+      }
+      return this.hass.localize(`component.cover.entity_component._.state.${value}`) || value;
+    };
     const position = attributes.current_position;
     if (!['open', 'opening', 'closing'].includes(state) || !Number.isFinite(position)) {
       return localizeState(state);
     }
     if (position === 0) return localizeState('closed');
 
-    const language = this.hass.language;
-    const open = language.startsWith('de') ? 'offen' : localizeState('open').toLocaleLowerCase(language);
+    const open = german ? 'offen' : localizeState('open').toLocaleLowerCase(language);
     return `${position} % ${open}`;
   }
 
@@ -225,16 +217,34 @@ export class VerticalSliderCard extends LitElement implements LovelaceCard {
   }
 
   private _hasFeatureType(type: string): boolean {
-    return this._config.features?.some((f) => f.type === type) ?? false;
+    return (this._config.features ?? DEFAULT_FEATURES).some((f) => f.type === type);
   }
 
-  /** cover-position toggle controls vertical slider visibility. Default: ON */
-  private _showVerticalSlider(): boolean {
-    // If no features configured at all, show slider (default behavior)
-    if (!this._config.features?.length) return true;
-    // If cover-position feature is in the list, show slider
-    // If it's explicitly not in the list but other features are, hide slider
-    return this._hasFeatureType('cover-position');
+  private _renderControls(position: number, isUnavailable: boolean, supportedFeatures: number) {
+    const showSlider = this._hasFeatureType('cover-position');
+    const buttons = this._renderSideButtons(supportedFeatures);
+    if (!showSlider && buttons === nothing) return nothing;
+
+    return html`
+      <div class="slider-area"
+           @pointerdown="${this._stopProp}"
+           @pointerup="${this._stopProp}"
+           @click="${this._stopProp}">
+        ${showSlider
+          ? html`
+            <div class="slider-container">
+              <vertical-cover-slider
+                .value="${position}"
+                .disabled="${isUnavailable}"
+                .color="${this._computeColor()}"
+                .fillFromBottom="${this._config.fill_from_bottom === true}"
+                @value-changed="${this._onSliderChanged}"
+              ></vertical-cover-slider>
+            </div>`
+          : nothing}
+        ${buttons}
+      </div>
+    `;
   }
 
   /** Buttons that appear vertically beside the slider */

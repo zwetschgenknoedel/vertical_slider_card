@@ -18,16 +18,51 @@ export const cardStyles = css`
     position: relative;
   }
 
-  /* Header: icon + name at top */
-  .header {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
+  ha-card[header-only] {
+    min-height: 0;
     justify-content: center;
+  }
+
+  ha-card[header-only] .header {
+    margin-bottom: 0;
+  }
+
+  .header {
+    display: block;
+    container-type: inline-size;
+    text-align: center;
+    width: 100%;
     flex-shrink: 0;
-    margin-bottom: 8px;
-    color: var(--primary-text-color);
+    margin-bottom: var(--ha-space-2, 8px);
+    --ha-tile-info-secondary-font-size: clamp(10px, 16cqi, var(--ha-font-size-s, 12px));
+  }
+
+  .primary,
+  .secondary {
+    display: flex;
+    width: 100%;
+  }
+
+  .primary {
+    align-items: center;
+    justify-content: center;
+    gap: var(--ha-space-2, 8px);
+  }
+
+  .secondary {
+    flex-direction: column;
+    white-space: normal;
+  }
+
+  /* Dashboards without a native tile may not load ha-tile-info. */
+  ha-tile-info:not(:defined) .primary {
+    font-size: var(--ha-font-size-m, 14px);
+    font-weight: var(--ha-font-weight-medium, 500);
+  }
+
+  ha-tile-info:not(:defined) .secondary {
+    font-size: var(--ha-tile-info-secondary-font-size);
+    line-height: var(--ha-line-height-condensed, 1.2);
   }
 
   .header ha-icon {
@@ -36,33 +71,13 @@ export const cardStyles = css`
   }
 
   .entity-name {
-    font-size: 14px;
-    font-weight: 400;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  /* Footer: state + last-changed at bottom */
-  .footer {
-    text-align: center;
-    width: 100%;
-    flex-shrink: 0;
-    margin-top: 8px;
-  }
-
-  .state-text {
-    font-size: 14px;
-    font-weight: 500;
-    color: var(--primary-text-color);
-    line-height: 1.2;
-  }
-
   .last-changed {
-    display: block;
-    font-size: 12px;
     color: var(--secondary-text-color);
-    margin-top: 2px;
   }
 
   /* Slider area: slider + side buttons */
