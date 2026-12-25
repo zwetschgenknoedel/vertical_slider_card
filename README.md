@@ -28,42 +28,6 @@ The screenshots below show the original layout. In this fork, the state and last
     <td><img src="images/buttons.png" width="140"></td>
     <td><img src="images/full.png" width="200"></td>
   </tr>
-  <tr>
-    <td>
-
-```yaml
-type: custom:vertical-slider-card
-entity: cover.living_room
-name: Living
-hide_icon: true
-hide_state: true
-features:
-  - type: cover-position
-```
-
-</td>
-    <td>
-
-```yaml
-type: custom:vertical-slider-card
-entity: cover.kitchen
-features:
-  - type: cover-open-close
-```
-
-</td>
-    <td>
-
-```yaml
-type: custom:vertical-slider-card
-entity: cover.bedroom
-features:
-  - type: cover-position
-  - type: cover-open-close
-```
-
-</td>
-  </tr>
 </table>
 
 ### Roof window
