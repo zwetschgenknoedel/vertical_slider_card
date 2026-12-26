@@ -237,10 +237,6 @@ function ft(t){return _t({...t,state:!0,attribute:!1})}var vt,gt;!function(t){t.
     border-radius: 8px 8px 14px 14px;
   }
 
-  .from-bottom + .slider-handle {
-    box-shadow: 0 0 2px rgba(0, 0, 0, 0.6);
-  }
-
   :host([pressed]) .slider-track-fill {
     transition: none;
   }
@@ -252,6 +248,7 @@ function ft(t){return _t({...t,state:!0,attribute:!1})}var vt,gt;!function(t){t.
     height: 4px;
     background: var(--text-primary-color, #fff);
     border-radius: 2px;
+    box-shadow: 0 0 2px rgba(0, 0, 0, 0.6);
     pointer-events: none;
     transition: top var(--transition-duration, 180ms) ease-in-out;
   }
@@ -292,8 +289,8 @@ function ft(t){return _t({...t,state:!0,attribute:!1})}var vt,gt;!function(t){t.
   :host([pressed]) .tooltip {
     opacity: 1;
   }
-`;class Tt{constructor(t){}get _$AU(){return this._$AM._$AU}_$AT(t,e,i){this._$Ct=t,this._$AM=e,this._$Ci=i}_$AS(t,e){return this.update(t,e)}update(t,e){return this.render(...e)}}const Ot=(t=>(...e)=>({_$litDirective$:t,values:e}))(class extends Tt{update(t,[e]){const i=t.element;return i._actionHandler?i._actionHandler.options=e:(i._actionHandler={options:e,held:!1},i.addEventListener("pointerdown",t=>{const e=i._actionHandler;e.held=!1,e.options.hasHold&&(e.timer=setTimeout(()=>{e.held=!0,i.dispatchEvent(new CustomEvent("action",{detail:{action:"hold"},bubbles:!0,composed:!0}))},500))}),i.addEventListener("pointerup",()=>{const t=i._actionHandler;t.timer&&(clearTimeout(t.timer),t.timer=void 0),t.held||(t.options.hasDoubleClick?t.dblClickTimer?(clearTimeout(t.dblClickTimer),t.dblClickTimer=void 0,i.dispatchEvent(new CustomEvent("action",{detail:{action:"double_tap"},bubbles:!0,composed:!0}))):t.dblClickTimer=setTimeout(()=>{t.dblClickTimer=void 0,i.dispatchEvent(new CustomEvent("action",{detail:{action:"tap"},bubbles:!0,composed:!0}))},250):i.dispatchEvent(new CustomEvent("action",{detail:{action:"tap"},bubbles:!0,composed:!0})))}),i.addEventListener("pointercancel",()=>{const t=i._actionHandler;t.timer&&(clearTimeout(t.timer),t.timer=void 0)})),q}render(t){return q}});function Ut(t){return void 0!==t&&"none"!==t.action}var Ht=function(t,e,i,o){var s,n=arguments.length,r=n<3?e:null===o?o=Object.getOwnPropertyDescriptor(e,i):o;if("object"==typeof Reflect&&"function"==typeof Reflect.decorate)r=Reflect.decorate(t,e,i,o);else for(var a=t.length-1;a>=0;a--)(s=t[a])&&(r=(n<3?s(r):n>3?s(e,i,r):s(e,i))||r);return n>3&&r&&Object.defineProperty(e,i,r),r};let zt=class extends lt{constructor(){super(...arguments),this.value=0,this.min=0,this.max=100,this.step=1,this.disabled=!1,this.color="",this.fillFromBottom=!1,this._pressed=!1,this._localValue=null,this._tooltipSide="left",this._activePointerId=null}static{this.styles=Pt}updated(t){t.has("_pressed")&&(this._pressed?this.setAttribute("pressed",""):this.removeAttribute("pressed"))}get _displayValue(){return this._localValue??this.value}render(){const t=(this._displayValue-this.min)/(this.max-this.min)*100,e=this.color?`--slider-color: ${this.color}`:"",i=100-t+" * (100% - 26px) / 100",o=`calc(11px + ${i})`,s=this.fillFromBottom?`${t}%`:`calc(26px + ${i})`;return W`
-      <div class="container" style="${e}">
+`;class Tt{constructor(t){}get _$AU(){return this._$AM._$AU}_$AT(t,e,i){this._$Ct=t,this._$AM=e,this._$Ci=i}_$AS(t,e){return this.update(t,e)}update(t,e){return this.render(...e)}}const Ot=(t=>(...e)=>({_$litDirective$:t,values:e}))(class extends Tt{update(t,[e]){const i=t.element;return i._actionHandler?i._actionHandler.options=e:(i._actionHandler={options:e,held:!1},i.addEventListener("pointerdown",t=>{const e=i._actionHandler;e.held=!1,e.options.hasHold&&(e.timer=setTimeout(()=>{e.held=!0,i.dispatchEvent(new CustomEvent("action",{detail:{action:"hold"},bubbles:!0,composed:!0}))},500))}),i.addEventListener("pointerup",()=>{const t=i._actionHandler;t.timer&&(clearTimeout(t.timer),t.timer=void 0),t.held||(t.options.hasDoubleClick?t.dblClickTimer?(clearTimeout(t.dblClickTimer),t.dblClickTimer=void 0,i.dispatchEvent(new CustomEvent("action",{detail:{action:"double_tap"},bubbles:!0,composed:!0}))):t.dblClickTimer=setTimeout(()=>{t.dblClickTimer=void 0,i.dispatchEvent(new CustomEvent("action",{detail:{action:"tap"},bubbles:!0,composed:!0}))},250):i.dispatchEvent(new CustomEvent("action",{detail:{action:"tap"},bubbles:!0,composed:!0})))}),i.addEventListener("pointercancel",()=>{const t=i._actionHandler;t.timer&&(clearTimeout(t.timer),t.timer=void 0)})),q}render(t){return q}});function Ut(t){return void 0!==t&&"none"!==t.action}var Ht=function(t,e,i,o){var s,n=arguments.length,r=n<3?e:null===o?o=Object.getOwnPropertyDescriptor(e,i):o;if("object"==typeof Reflect&&"function"==typeof Reflect.decorate)r=Reflect.decorate(t,e,i,o);else for(var a=t.length-1;a>=0;a--)(s=t[a])&&(r=(n<3?s(r):n>3?s(e,i,r):s(e,i))||r);return n>3&&r&&Object.defineProperty(e,i,r),r};let zt=class extends lt{constructor(){super(...arguments),this.value=0,this.min=0,this.max=100,this.step=1,this.disabled=!1,this.color="",this.fillFromBottom=!1,this._pressed=!1,this._localValue=null,this._tooltipSide="left",this._activePointerId=null}static{this.styles=Pt}updated(t){t.has("_pressed")&&(this._pressed?this.setAttribute("pressed",""):this.removeAttribute("pressed"))}get _displayValue(){return this._localValue??this.value}render(){const t=(this._displayValue-this.min)/(this.max-this.min)*100,e=this.fillFromBottom?t:100-t,i=this.color?`--slider-color: ${this.color}`:"",o=`calc(11px + ${100-t+" * (100% - 26px) / 100"})`;return W`
+      <div class="container" style="${i}">
         <div
           class="slider"
           tabindex="0"
@@ -309,7 +306,7 @@ function ft(t){return _t({...t,state:!0,attribute:!1})}var vt,gt;!function(t){t.
         >
           <div class="slider-track-bg"></div>
           <div class="slider-track-fill ${this.fillFromBottom?"from-bottom":""}"
-               style="height: ${s}"></div>
+               style="height: ${e}%"></div>
           <div class="slider-handle"
                style="top: ${o}"></div>
         </div>

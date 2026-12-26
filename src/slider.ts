@@ -37,12 +37,12 @@ export class VerticalCoverSlider extends LitElement {
 
   render() {
     const openPct = (this._displayValue - this.min) / (this.max - this.min) * 100;
+    const fillPct = this.fillFromBottom ? openPct : 100 - openPct;
     const colorStyle = this.color ? `--slider-color: ${this.color}` : '';
 
     // Keep the same handle travel and HA position for both fill directions.
     const travel = `${100 - openPct} * (100% - 26px) / 100`;
     const handleTop = `calc(11px + ${travel})`;
-    const fillHeight = this.fillFromBottom ? `${openPct}%` : `calc(26px + ${travel})`;
 
     return html`
       <div class="container" style="${colorStyle}">
@@ -61,7 +61,7 @@ export class VerticalCoverSlider extends LitElement {
         >
           <div class="slider-track-bg"></div>
           <div class="slider-track-fill ${this.fillFromBottom ? 'from-bottom' : ''}"
-               style="height: ${fillHeight}"></div>
+               style="height: ${fillPct}%"></div>
           <div class="slider-handle"
                style="top: ${handleTop}"></div>
         </div>

@@ -4,7 +4,7 @@ A vertical slider for Home Assistant dashboards. This fork of [L3t4l3s/vertical_
 
 ## What's different in this fork?
 
-- **Roof windows:** Set `fill_from_bottom: true` for an empty bar when closed and a full bar when open. The original shutter behavior remains the default.
+- **Slider fill:** The bar is completely empty when a shutter is fully open or a roof window is closed. Set `fill_from_bottom: true` for roof windows.
 - **Tile-style header:** The state (e.g. “Closed” or “35 % open”) and last-changed time now appear directly below the title. Hide the timestamp independently with `hide_last_changed: true`.
 - **Narrow cards:** The slider and buttons resize to keep side padding, and the tooltip moves to the center when space is tight. Use Home Assistant’s precision mode for 4 or 5 columns.
 - **Visual editor:** Set a card name without renaming the entity, pick the fill color and adjust the fill direction. Turn on the switches to show the icon, state or timestamp.
@@ -103,6 +103,11 @@ In a Sections dashboard, open the card's **Layout** tab. Turn off **Use recommen
 ### Slider controls
 
 Drag up to open and down to close. While dragging, the tooltip shows the target position. After release, the slider follows the position reported by Home Assistant.
+
+The selected fill color appears from the first percentage point:
+
+- **Shutter (default):** At 100% open the bar is empty. At 99% open it fills 1% from the top and grows downward until fully closed.
+- **Roof window (`fill_from_bottom: true`):** At 0% open the bar is empty. At 1% open it fills 1% from the bottom and grows upward until fully open.
 
 With the slider focused, use **↑ / ↓** for 1 percentage point, **Page Up / Page Down** for 10, **Home** to close and **End** to open fully.
 

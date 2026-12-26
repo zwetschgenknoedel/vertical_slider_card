@@ -71,8 +71,20 @@
   await render(0, { grid_options: { columns: 3 } });
   check(get('.state-text').textContent === 'Geschlossen', 'Three columns keep the full German label');
   card.style.width = '160px';
+  for (const [options, empty, first, edge] of [
+    [{ color: 'blue' }, 100, 99, 'top'],
+    [roof, 0, 1, 'bottom'],
+  ]) {
+    const { track, fill } = await render(empty, options);
+    check(fill.getBoundingClientRect().height === 0, `${edge}: empty at ${empty}% open`);
+    await render(first, options);
+    const bar = fill.getBoundingClientRect();
+    const bounds = track.getBoundingClientRect();
+    check(bar.height > 0 && Math.abs(bar.height - bounds.height / 100) < 0.1 &&
+      Math.abs(bar[edge] - bounds[edge]) < 0.1, `${edge}: 1% fill at ${first}% open`);
+    check(getComputedStyle(fill).backgroundColor === 'rgb(18, 52, 86)', `${edge}: selected fill color`);
+  }
   await render(0, roof);
-  check(!closed.fill.offsetHeight, 'Closed roof window is empty');
   check(get('.state-text').textContent === 'Geschlossen', 'Closed label');
   check(!get('ha-relative-time'), 'Time hidden independently');
   const { track, fill, handle } = await render(35, roof);
@@ -83,6 +95,7 @@
   check(getComputedStyle(fill).backgroundColor === 'rgb(18, 52, 86)', 'Theme color applied');
   const middle = handle.offsetTop;
   await render(35, { ...roof, fill_from_bottom: false });
+  check(Math.abs(fill.offsetHeight - 0.65 * track.offsetHeight) < 1, 'Shutter fill matches closed percentage');
   check(handle.offsetTop === middle, 'Changing fill direction preserves handle position');
   await render(100, roof);
   check(fill.offsetHeight === track.offsetHeight && handle.offsetTop < middle, 'Open roof window is full, handle at top');

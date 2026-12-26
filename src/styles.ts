@@ -217,10 +217,6 @@ export const sliderStyles = css`
     border-radius: 8px 8px 14px 14px;
   }
 
-  .from-bottom + .slider-handle {
-    box-shadow: 0 0 2px rgba(0, 0, 0, 0.6);
-  }
-
   :host([pressed]) .slider-track-fill {
     transition: none;
   }
@@ -232,6 +228,7 @@ export const sliderStyles = css`
     height: 4px;
     background: var(--text-primary-color, #fff);
     border-radius: 2px;
+    box-shadow: 0 0 2px rgba(0, 0, 0, 0.6);
     pointer-events: none;
     transition: top var(--transition-duration, 180ms) ease-in-out;
   }
